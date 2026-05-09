@@ -1,0 +1,43 @@
+{
+  "name": "photobook-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --watch src/index.ts",
+    "build": "bun build src/index.ts --outdir ./dist --target bun",
+    "start": "bun run src/index.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.1",
+    "@aws-sdk/client-s3": "^3.700.0",
+    "@aws-sdk/s3-request-presigner": "^3.700.0",
+    "@hono/node-server": "^1.13.8",
+    "@hono/zod-validator": "^0.4.0",
+    "@shopify/admin-api-client": "^1.1.2",
+    "@shopify/storefront-api-client": "^1.0.10",
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^12.9.0",
+    "dotenv": "^16.4.7",
+    "drizzle-orm": "0.30.0",
+    "hono": "^4.7.2",
+    "jose": "^5.9.6",
+    "nanoid": "^5.0.9",
+    "qrcode": "^1.5.4",
+    "sql.js": "^1.11.0",
+    "twilio": "^5.4.3",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.10.2",
+    "@types/qrcode": "^1.5.5",
+    "drizzle-kit": "^0.30.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
