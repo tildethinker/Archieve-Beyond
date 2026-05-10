@@ -391,8 +391,8 @@ function normalizeVariant(node: any): ShopifyVariant {
   return {
     id: node.id,
     title: node.title,
-    price: node.price,
-    currency: node.currency,
+    price: node.price || '0',
+    currency: 'INR',
     sku: node.sku || '',
     inventoryQuantity: node.inventoryQuantity || 0,
     image: node.image ? normalizeImage(node.image) : null as any,
@@ -438,7 +438,6 @@ export const shopifyAdmin: ShopifyAdminClient = {
                 id
                 title
                 price
-                currency
                 sku
                 inventoryQuantity
                 image {

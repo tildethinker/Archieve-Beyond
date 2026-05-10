@@ -5,46 +5,57 @@ import { nanoid } from 'nanoid'
 import { getDB } from '../../db/index'
 import { books, orders } from '../../db/schema'
 import { eq, and } from 'drizzle-orm'
+import { storefrontClient } from '../../services/shopify/storefront'
 import { shopifyAdmin } from '../../services/shopify/admin'
 import { authMiddleware } from '../../middleware/auth'
 import { env } from '../../utils/env'
 
 const shopifyRouter = new Hono()
 
-shopifyRouter.use('/*', authMiddleware)
-
-// Get available products/variants
+// Get available products/variants - PUBLIC endpoint (no auth needed)
 shopifyRouter.get('/products', async (c) => {
-  const products = await shopifyAdmin.getProduct('gid://shopify/Product/1')
+  try {
+    // Try to fetch from Shopify Storefront API if credentials are configured
+    if (env.SHOPIFY_STOREFRONT_ACCESS_TOKEN && env.SHOPIFY_STORE_URL) {
+      const products = await storefrontClient.getProducts()
+      return c.json({ products })
+    }
 
-  // Return mock products for now if no real data
-  return c.json({
-    products: [{
-      id: 'gid://shopify/Product/1',
-      title: 'Photo Book',
-      handle: 'photo-book',
-      description: 'Create a custom photo book',
-      variants: [
-        {
-          id: 'gid://shopify/ProductVariant/1',
-          title: '10 Page Book',
-          price: '999.00',
-          currency: 'INR',
-          sku: 'PB-10',
-          selectedOptions: [{ name: 'Pages', value: '10' }]
-        },
-        {
-          id: 'gid://shopify/ProductVariant/2',
-          title: '20 Page Book',
-          price: '1799.00',
-          currency: 'INR',
-          sku: 'PB-20',
-          selectedOptions: [{ name: 'Pages', value: '20' }]
-        }
-      ]
-    }]
-  })
+    // Return mock products if no Shopify credentials
+    return c.json({
+      products: [{
+        id: 'gid://shopify/Product/1',
+        title: 'Photo Book',
+        handle: 'photo-book',
+        description: 'Create a custom photo book',
+        variants: [
+          {
+            id: 'gid://shopify/ProductVariant/1',
+            title: '10 Page Book',
+            price: '999.00',
+            currency: 'INR',
+            sku: 'PB-10',
+            selectedOptions: [{ name: 'Pages', value: '10' }]
+          },
+          {
+            id: 'gid://shopify/ProductVariant/2',
+            title: '20 Page Book',
+            price: '1799.00',
+            currency: 'INR',
+            sku: 'PB-20',
+            selectedOptions: [{ name: 'Pages', value: '20' }]
+          }
+        ]
+      }]
+    })
+  } catch (err) {
+    console.error('Shopify products error:', err)
+    return c.json({ error: 'Failed to fetch products', details: String(err) }, 500)
+  }
 })
+
+// All other Shopify routes require auth
+shopifyRouter.use('/*', authMiddleware)
 
 // Create checkout session
 shopifyRouter.post('/checkout', zValidator('json', z.object({
@@ -56,7 +67,7 @@ shopifyRouter.post('/checkout', zValidator('json', z.object({
   }).optional()
 })), async (c) => {
   const user = c.get('user')
-  const { bookId, variantId, customerInfo } = c.req.valid('json')
+  const { bookId, variantId } = c.req.valid('json')
   const db = getDB()
 
   const book = db.query.books.findFirst({
@@ -141,7 +152,7 @@ shopifyRouter.post('/complete-order', zValidator('json', z.object({
       .set({
         shopifyOrderId: order.id,
         status: 'paid',
-        updatedAt: new Date()
+        updatedAt: Math.floor(Date.now() / 1000)
       })
       .where(eq(orders.shopifyDraftOrderId, draftOrderId))
 
