@@ -70,7 +70,8 @@ shopifyRouter.post('/checkout', zValidator('json', z.object({
   const { bookId, variantId } = c.req.valid('json')
   const db = getDB()
 
-  const book = db.query.books.findFirst({
+  // FIX BUG-1: await was missing
+  const book = await db.query.books.findFirst({
     where: and(eq(books.id, bookId), eq(books.userId, user!.id))
   })
 
@@ -125,6 +126,51 @@ shopifyRouter.post('/checkout', zValidator('json', z.object({
   })
 })
 
+// ─── FEAT-5: Cart-from-Book shortcut ─────────────────────────────────────────
+// POST /api/shopify/cart/from-book/:bookId
+// Validates book ownership, calls Shopify Storefront cartCreate with book_project_id,
+// returns checkout URL directly — simpler than the draft order flow.
+
+shopifyRouter.post('/cart/from-book/:bookId', zValidator('json', z.object({
+  variantId: z.string()
+})), async (c) => {
+  const user = c.get('user')
+  const bookId = c.req.param('bookId')
+  const { variantId } = c.req.valid('json')
+  const db = getDB()
+
+  const book = await db.query.books.findFirst({
+    where: and(eq(books.id, bookId), eq(books.userId, user!.id))
+  })
+
+  if (!book) return c.json({ error: 'Book not found' }, 404)
+  if (book.status === 'draft') return c.json({ error: 'Book must be in preview or ordered status to checkout' }, 400)
+
+  if (!env.SHOPIFY_STOREFRONT_ACCESS_TOKEN || !env.SHOPIFY_STORE_URL) {
+    return c.json({ error: 'Shopify Storefront not configured' }, 503)
+  }
+
+  try {
+    const { cartId, checkoutUrl } = await storefrontClient.cartCreate(variantId, bookId)
+
+    // Record a pending order in our DB
+    const existing = await db.query.orders.findFirst({ where: eq(orders.bookId, bookId) })
+    if (!existing) {
+      await db.insert(orders).values({
+        id: nanoid(),
+        userId: user!.id,
+        bookId,
+        status: 'pending'
+      })
+    }
+
+    return c.json({ cartId, checkoutUrl })
+  } catch (err) {
+    console.error('[Cart] cartCreate failed:', err)
+    return c.json({ error: 'Failed to create cart', details: String(err) }, 500)
+  }
+})
+
 // Get order status from Shopify
 shopifyRouter.get('/order/:orderId', async (c) => {
   const orderId = c.req.param('orderId')
@@ -152,7 +198,7 @@ shopifyRouter.post('/complete-order', zValidator('json', z.object({
       .set({
         shopifyOrderId: order.id,
         status: 'paid',
-        updatedAt: Math.floor(Date.now() / 1000)
+        updatedAt: new Date()
       })
       .where(eq(orders.shopifyDraftOrderId, draftOrderId))
 

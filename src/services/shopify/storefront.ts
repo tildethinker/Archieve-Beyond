@@ -110,6 +110,40 @@ export const storefrontClient = {
     }))
   },
 
+  // FEAT-5: Create a Shopify cart with book_project_id attribute → returns checkoutUrl
+  async cartCreate(variantId: string, bookId: string, quantity: number = 1): Promise<{ cartId: string; checkoutUrl: string }> {
+    const query = `
+      mutation cartCreate($input: CartInput!) {
+        cartCreate(input: $input) {
+          cart {
+            id
+            checkoutUrl
+          }
+          userErrors {
+            field
+            message
+          }
+        }
+      }
+    `
+    const variables = {
+      input: {
+        lines: [{ merchandiseId: variantId, quantity }],
+        attributes: [
+          { key: 'book_project_id', value: bookId }
+        ]
+      }
+    }
+
+    const data = await storefrontGraphQL<any>(query, variables)
+    const errors = data?.cartCreate?.userErrors
+    if (errors?.length) {
+      throw new Error(`Cart create error: ${errors.map((e: any) => e.message).join(', ')}`)
+    }
+    const cart = data?.cartCreate?.cart
+    return { cartId: cart.id, checkoutUrl: cart.checkoutUrl }
+  },
+
   async getProduct(productId: string) {
     const query = `
       query getProduct($id: ID!) {
