@@ -1,7 +1,5 @@
-import { Database } from 'bun:sqlite'
-import { drizzle } from 'drizzle-orm/bun-sqlite'
-import { mkdirSync } from 'fs'
-import { dirname } from 'path'
+import postgres from 'postgres'
+import { drizzle } from 'drizzle-orm/postgres-js'
 import { env } from '../utils/env'
 import * as schema from './schema'
 
@@ -9,14 +7,16 @@ let db: ReturnType<typeof drizzle> | null = null
 
 export function getDB() {
   if (!db) {
-    const dbPath = env.DATABASE_URL
-    mkdirSync(dirname(dbPath), { recursive: true })
+    // postgres.js accepts the connection string directly.
+    // Using ssl: 'require' for Supabase (all Supabase connections need SSL).
+    const client = postgres(env.DATABASE_URL, {
+      ssl: 'require',
+      max: 10,          // connection pool size
+      idle_timeout: 20, // close idle connections after 20s
+      connect_timeout: 10
+    })
 
-    const sqlite = new Database(dbPath)
-    sqlite.exec('PRAGMA journal_mode = WAL')
-    sqlite.exec('PRAGMA foreign_keys = ON')
-
-    db = drizzle(sqlite, { schema })
+    db = drizzle(client, { schema })
   }
   return db
 }
