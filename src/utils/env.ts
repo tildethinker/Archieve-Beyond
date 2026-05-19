@@ -16,9 +16,11 @@ export const env = {
   // Google OAuth
   GOOGLE_OAUTH_CLIENT_ID: process.env.GOOGLE_OAUTH_CLIENT_ID || '',
 
-  // Email (Resend)
-  RESEND_API_KEY: process.env.RESEND_API_KEY || '',
+  // Brevo — handles both transactional email AND SMS
+  BREVO_API_KEY: process.env.BREVO_API_KEY || '',
   EMAIL_FROM: process.env.EMAIL_FROM || 'noreply@photobook.app',
+  EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME || 'PhotoBook',
+  BREVO_SMS_SENDER: process.env.BREVO_SMS_SENDER || 'PhotoBook',  // max 11 chars
 
   // Shopify
   SHOPIFY_STOREFRONT_ACCESS_TOKEN: process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN || '',
@@ -27,11 +29,6 @@ export const env = {
   SHOPIFY_ADMIN_ACCESS_TOKEN: process.env.SHOPIFY_ADMIN_ACCESS_TOKEN || '',
   SHOPIFY_ADMIN_API_VERSION: process.env.SHOPIFY_ADMIN_API_VERSION || '2025-01',
   SHOPIFY_API_SECRET: process.env.SHOPIFY_API_SECRET || '',
-
-  // Twilio
-  TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID || '',
-  TWILIO_AUTH_TOKEN: process.env.TWILIO_AUTH_TOKEN || '',
-  TWILIO_PHONE_NUMBER: process.env.TWILIO_PHONE_NUMBER || '',
 
   // AWS S3
   AWS_ACCESS_KEY_ID: process.env.AWS_ACCESS_KEY_ID || '',

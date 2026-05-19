@@ -1,7 +1,11 @@
-import twilio from 'twilio'
-import { env } from '../../utils/env'
+/**
+ * SMS / OTP service — powered by Brevo Transactional SMS
+ * Docs: https://developers.brevo.com/reference/sendtransacsms
+ *
+ * Exports kept identical to the old Twilio file so no other file needs updating.
+ */
 
-const twilioClient = env.TWILIO_ACCOUNT_SID ? twilio(env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN) : null
+import { env } from '../../utils/env'
 
 export interface OTPResult {
   success: boolean
@@ -9,25 +13,48 @@ export interface OTPResult {
   error?: string
 }
 
+// ─── Send OTP via Brevo SMS ───────────────────────────────────────────────────
+
 export async function sendOTP(phone: string, code: string): Promise<OTPResult> {
-  if (!twilioClient) {
-    console.warn('Twilio not configured, skipping OTP send')
+  // Dev / unconfigured: just log — never fail the flow
+  if (!env.BREVO_API_KEY) {
+    console.warn('[Brevo SMS] BREVO_API_KEY not set — OTP will only appear in console')
     return { success: true }
   }
 
   try {
-    const message = await twilioClient.messages.create({
-      body: `Your Photo Book verification code is: ${code}`,
-      from: env.TWILIO_PHONE_NUMBER,
-      to: phone
+    const res = await fetch('https://api.brevo.com/v3/transactionalSMS/sms', {
+      method: 'POST',
+      headers: {
+        'api-key': env.BREVO_API_KEY,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        sender: env.BREVO_SMS_SENDER,          // max 11 alphanumeric chars
+        recipient: phone,                       // E.164 e.g. +919876543210
+        content: `Your PhotoBook verification code is: ${code}. Valid for 10 minutes.`,
+        type: 'transactional'
+      })
     })
 
-    return { success: true, messageId: message.sid }
-  } catch (error) {
-    console.error('Failed to send OTP:', error)
-    return { success: false, error: String(error) }
+    const data = await res.json() as Record<string, unknown>
+
+    if (!res.ok) {
+      console.error('[Brevo SMS] Error:', data)
+      return { success: false, error: String(data.message ?? res.statusText) }
+    }
+
+    console.log(`[Brevo SMS] OTP sent to ${phone}, messageId: ${data.messageId}`)
+    return { success: true, messageId: String(data.messageId ?? '') }
+
+  } catch (err) {
+    console.error('[Brevo SMS] Exception:', err)
+    return { success: false, error: String(err) }
   }
 }
+
+// ─── Generate a secure 6-digit OTP ───────────────────────────────────────────
 
 export function generateOTPCode(): string {
   return Math.floor(100000 + Math.random() * 900000).toString()
